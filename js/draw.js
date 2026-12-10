@@ -1,6 +1,6 @@
 // 코드 그림: 새(뒷모습, 고개를 살짝 돌려 봄) · 고리 · 금빛 별 · 먹구름 · 하늘과 땅 · 지나가는 풍경 · 내 팔의 날개
 //  캐릭터는 이 게임에서 직접 만든 동그란 새 '푸덕이'예요 (실제 만화·게임 캐릭터를 닮지 않게)
-import { drawBirdArt, drawItemArt, drawSceneryArt, paintSkyArt } from './art.js';
+import { drawBirdArt, drawItemArt, drawSceneryArt, paintSkyArt, drawRingArt } from './art.js';
 
 export const INK = '#2b2140';
 const TAU = Math.PI * 2;
@@ -113,6 +113,7 @@ export function drawRing(c, x, y, r, color, { alpha = 1, next = false, t = 0, do
     c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
     c.globalAlpha = alpha;
   }
+  if (!done && drawRingArt(c, x, y, r, color)) { c.restore(); return; }
   c.strokeStyle = INK; c.lineWidth = w + Math.max(2, r * 0.06);
   c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
   c.strokeStyle = done ? '#ffe066' : color; c.lineWidth = w;

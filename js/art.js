@@ -8,8 +8,9 @@ export const ART = { bird: null, items: null, scenery: null, sky: {}, version: 0
 
 // 새 시트 칸 순서: ① 활공 ② 날개 위로 ③ 날개 아래로 ④ 활공 + 고개 오른쪽 ⑤ 어지러움 ⑥ 앞모습 웃음
 export const BIRD = { glide: 0, up: 1, down: 2, look: 3, dizzy: 4, happy: 5 };
-// 물건 시트: ① 금빛 별 ② 먹구름 ③ 먹구름 번쩍 ④ 하늘색 고리 ⑤ 분홍 고리 ⑥ 주황 고리 (고리는 지금 코드 그림을 씀)
+// 물건 시트: ① 금빛 별 ② 먹구름 ③ 먹구름 번쩍 ④ 하늘색 고리 ⑤ 분홍 고리 ⑥ 주황 고리
 export const ITEM = { star: 0, storm: 1, stormFlash: 2 };
+const RING_BY_COLOR = { '#4db8ff': 3, '#ff7eb6': 4, '#ff9f43': 5 };
 // 풍경 시트: ① 꽃나무 ② 꽃덤불 ③ 야자섬 ④ 구름 덩어리 ⑤ 눈 덮인 산 ⑥ 밤 바위산
 export const SCENE = { tree: 0, bush: 1, island: 2, puff: 3, peak: 4, moonlight: 5 };
 // 풍경이 땅 위에 서는 높이 (게임 화면 720 기준, 바로 앞에 왔을 때)
@@ -167,6 +168,15 @@ export function drawItemArt(c, kind, x, y, r, t) {
   if (kind === 'star') c.rotate(Math.sin(t * 3) * 0.25);
   c.drawImage(f.cv, -f.w * s / 2, -f.h * s / 2, f.w * s, f.h * s);
   c.restore();
+  return true;
+}
+
+// 고리: 색에 맞는 그림이 있으면 true. r = 고리 굵기 가운데까지 반지름
+export function drawRingArt(c, x, y, r, color) {
+  const f = ART.items?.[RING_BY_COLOR[color]];
+  if (!f) return false;
+  const s = (r * 2.22) / Math.max(f.w, f.h);
+  c.drawImage(f.cv, x - f.w * s / 2, y - f.h * s / 2, f.w * s, f.h * s);
   return true;
 }
 
