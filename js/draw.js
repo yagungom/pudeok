@@ -1,13 +1,17 @@
 // 코드 그림: 새(뒷모습, 고개를 살짝 돌려 봄) · 고리 · 금빛 별 · 먹구름 · 하늘과 땅 · 지나가는 풍경 · 내 팔의 날개
 //  캐릭터는 이 게임에서 직접 만든 동그란 새 '푸덕이'예요 (실제 만화·게임 캐릭터를 닮지 않게)
+import { drawBirdArt, drawItemArt, drawSceneryArt, paintSkyArt } from './art.js';
+
 export const INK = '#2b2140';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // 새 한 마리. x, y = 몸 가운데, R = 몸 반지름
-//  o: { color, tilt(-1~1, 기울기), wing(0~1, 펄럭 애니메이션), look(-1~1, 고개 방향), stun(0~), t, shadow }
+//  o: { color, colorIdx, tilt(-1~1, 기울기), wing(0~1, 펄럭 애니메이션), look(-1~1, 고개 방향), stun(0~), t }
+//  Codex 그림(assets/bird)이 있으면 그림으로, 없으면 아래 코드 그림으로
 export function drawBird(c, x, y, R, o) {
   const col = o.color, wing = o.wing || 0, t = o.t || 0;
+  if (drawBirdArt(c, x, y, R, o, o.colorIdx || 0)) { dizzyStars(c, x, y, R, o); return; }
   c.save();
   c.translate(x, y);
   let rot = (o.tilt || 0) * 0.5;
@@ -72,7 +76,12 @@ export function drawBird(c, x, y, R, o) {
     c.beginPath(); c.ellipse(ex - s * R * 0.02, ey + R * 0.26, R * 0.12, R * 0.07, 0, 0, TAU); c.fill();
   }
   c.restore();
-  // 빙글빙글 별 (먹구름에 부딪힘)
+  dizzyStars(c, x, y, R, o);
+}
+
+// 빙글빙글 별 (먹구름에 부딪힘)
+function dizzyStars(c, x, y, R, o) {
+  const t = o.t || 0;
   if (o.stun > 0) {
     c.save(); c.fillStyle = '#ffe066'; c.strokeStyle = INK; c.lineWidth = 2;
     for (let k = 0; k < 3; k++) {
@@ -119,6 +128,7 @@ export function drawRing(c, x, y, r, color, { alpha = 1, next = false, t = 0, do
 }
 
 export function drawGoldStar(c, x, y, r, t) {
+  if (drawItemArt(c, 'star', x, y, r, t)) return;
   c.save();
   c.translate(x, y); c.rotate(Math.sin(t * 3) * 0.25);
   c.fillStyle = 'rgba(255,240,150,0.35)';
@@ -133,6 +143,7 @@ export function drawGoldStar(c, x, y, r, t) {
 
 // 먹구름 (찌릿). 무서운 얼굴 대신 심술 난 표정
 export function drawStorm(c, x, y, r, t) {
+  if (drawItemArt(c, 'storm', x, y, r, t)) return;
   c.save();
   c.translate(x, y);
   c.fillStyle = '#5b6079'; c.strokeStyle = INK; c.lineWidth = Math.max(2, r * 0.07);
@@ -158,6 +169,7 @@ export function drawStorm(c, x, y, r, t) {
 
 // 하늘 (구간마다 색). 캐시해서 씀
 export function paintSky(c, W, H, hy, st) {
+  if (paintSkyArt(c, W, hy, st)) return;
   const g = c.createLinearGradient(0, 0, 0, hy);
   g.addColorStop(0, st.sky[0]); g.addColorStop(1, st.sky[1]);
   c.fillStyle = g; c.fillRect(0, 0, W, hy + 2);
@@ -209,6 +221,8 @@ export function paintGround(c, W, H, hy, st, phase, proj) {
 // 지나가는 풍경 하나. x, y = 땅에 닿는 점, s = 원근 배율
 export function drawScenery(c, kind, x, y, s, t) {
   if (s < 0.03) return;
+  if (drawSceneryArt(c, kind, x, y, s)) return;
+  if (kind === 'bush') { s *= 0.5; kind = 'tree'; }
   c.save(); c.translate(x, y); c.scale(s, s);
   c.strokeStyle = INK; c.lineWidth = 6; c.lineJoin = 'round';
   if (kind === 'tree') {

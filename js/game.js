@@ -6,6 +6,8 @@
 import { SCREEN, PERSON_VIEW, MAX_PLAYERS, PLAYER_COLORS, RULES, MODES } from './config.js';
 import { STAGES } from './stages.js';
 import { Tracker } from './players.js';
+import { ART, loadArt, drawHappyBird } from './art.js';
+const ART_V = () => ART.version;
 import { INK, drawBird, drawRing, drawGoldStar, drawStorm, paintSky, paintGround, drawScenery, drawArmWings } from './draw.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -14,7 +16,6 @@ const FONT = 'system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic",
 const font = (px, w = 900) => `${w} ${px}px ${FONT}`;
 const PERSP = 7;          // 원근 세기 (클수록 멀리 있는 게 작게)
 const JUDGE_D = 0.05;     // 고리 판정 구간 (내 앞 ± 이만큼, 약 0.15초)
-const SCENERY = { tree: 'tree', island: 'island', puff: 'puff', peak: 'peak', moonlight: 'moonlight' };
 
 export class Engine {
   constructor(canvas, sound) {
@@ -33,6 +34,7 @@ export class Engine {
     this.viewK = PERSON_VIEW.lobby;
     this.debug = false; this.t = 0; this.shake = 0; this.groundPhase = 0; this.sceneryT = 0;
     this.skyCache = null;
+    loadArt(() => { this.skyCache = null; });
     this._bindTouch();
     this._last = performance.now();
     this._tick = this._tick.bind(this);
@@ -300,7 +302,8 @@ export class Engine {
       this.sceneryT = rnd(0.45, 0.9);
       const side = Math.random() < 0.5 ? -1 : 1, W = this.W;
       const wx = side < 0 ? -W * rnd(0.25, 0.9) : W * (1 + rnd(0.25, 0.9));
-      this.scenery.push({ kind: SCENERY[this.stage.scenery] || 'tree', wx, d: 1, k: rnd(0.8, 1.25) });
+      const kinds = this.stage.scenery;
+      this.scenery.push({ kind: kinds[Math.floor(Math.random() * kinds.length)], wx, d: 1, k: rnd(0.8, 1.25) });
     }
     for (const s of this.scenery) s.d -= dt / this.travel;
     this.scenery = this.scenery.filter((s) => s.d > -0.1);
@@ -636,7 +639,7 @@ export class Engine {
     // 새
     const R = 30 * this.u;
     for (const b of this.birds) {
-      drawBird(c, b.x, b.y, R, { color: b.color, tilt: b.tilt, wing: b.wing, look: b.look, stun: b.stun, t: this.t });
+      drawBird(c, b.x, b.y, R, { color: b.color, colorIdx: b.i, tilt: b.tilt, wing: b.wing, look: b.look, stun: b.stun, t: this.t });
       if (this.birds.length > 1 || this.camera) this._tag(b, R);
     }
     // 지나간 것들 (내 앞으로 커지며 사라짐)
@@ -651,7 +654,7 @@ export class Engine {
 
   _drawWorld(P) {
     const c = this.c, W = this.W, H = this.H, st = this.stage;
-    const key = `${W}x${H}:${st.id}`;
+    const key = `${W}x${H}:${st.id}:${ART_V()}`;
     if (!this.skyCache || this.skyCache.key !== key) {
       const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.ceil(P.hy) + 2;
       paintSky(cv.getContext('2d'), W, H, P.hy, st);
@@ -844,6 +847,7 @@ export class Engine {
     c.fillText(`고리 ${s.r}개${s.p ? ` · 한가운데 ${s.p}번` : ''} · 별 ${s.s}개`, W / 2, y + 118);
     c.font = font(20, 800); c.fillStyle = '#7a6b8f';
     c.fillText(last ? '' : '팔을 잠깐 쉬어요 😊', W / 2, y + 158);
+    if (w > 560) this.birds.forEach((b, i) => drawHappyBird(c, i ? x + w - 70 : x + 70, y + h / 2, 110, b.i));
     c.restore();
   }
 
