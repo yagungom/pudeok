@@ -47,7 +47,8 @@ body.fill #ui { font-size: max(var(--fs), 12.5px); } /* 가로로 든 폰에서�
 .logo .big { display: flex; font-size: calc(15 * var(--u)); }
 .logo .ch { display: inline-block; -webkit-text-stroke: 0.09em var(--ink); paint-order: stroke fill; text-shadow: 0 0.07em 0 var(--ink); }
 .logo .sub { font-size: calc(7.2 * var(--u)); color: #fff; -webkit-text-stroke: 0.12em var(--ink); paint-order: stroke fill; text-shadow: 0 0.08em 0 var(--ink); margin-top: 0.06em; }
-.tagline { margin: 0; font-size: 1.4em; font-weight: 800; color: #fff; -webkit-text-stroke: 0.22em var(--ink); paint-order: stroke fill; min-height: 1.3em; word-break: keep-all; }
+.tagline { margin: 0; font-size: 1.4em; font-weight: 800; color: #fff; -webkit-text-stroke: 0.22em var(--ink); paint-order: stroke fill; min-height: 1.3em; word-break: keep-all; text-wrap: balance; }
+.tagline .fx-rot-out { inset: 0 calc((100% - 100cqw + 4 * var(--u)) / 2); } /* 문구가 바뀔 때 앞 문구가 새 문구 폭에 눌려 줄이 꺾이지 않게 */
 .tagline b { color: var(--hi); font-weight: 900; }
 .pick { display: flex; gap: calc(1.6 * var(--u)); justify-content: center; }
 .btn-mode { display: grid; gap: 0.2em; border-radius: 1.1em; padding: 0.7em 1.4em; min-width: 13em; justify-items: center; }
@@ -57,6 +58,7 @@ body.fill #ui { font-size: max(var(--fs), 12.5px); } /* 가로로 든 폰에서�
 .btn-cam:active { box-shadow: 0 0.06em 0 var(--cam-d); }
 @container (max-aspect-ratio: 1/1) {
   .title-main { margin-top: 22cqh; }
+  .tagline { min-height: 2.5em; }
   .pick { flex-direction: column; }
   .btn-mode { min-width: 17em; }
 }
@@ -71,10 +73,10 @@ h2 { margin: 0; font-size: 1.6em; font-weight: 900; }
 .row { display: flex; gap: 0.6em; justify-content: center; flex-wrap: wrap; }
 .col { display: grid; gap: 0.6em; width: 100%; justify-items: center; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4em; background: var(--track); padding: 0.35em; border-radius: 1.1em; width: 100%; }
-.seg-btn { font: inherit; font-weight: 800; border: 0; background: transparent; color: var(--ink); padding: 0.6em; border-radius: 0.85em; cursor: pointer; display: grid; gap: 0.15em; align-content: center; justify-items: center; }
+.seg-btn { font: inherit; font-weight: 800; word-break: keep-all; border: 0; background: transparent; color: var(--ink); padding: 0.6em; border-radius: 0.85em; cursor: pointer; display: grid; gap: 0.15em; align-content: center; justify-items: center; }
 .seg-btn[aria-checked="true"] { background: var(--sel); color: #fff; box-shadow: 0 0.15em 0 var(--sel-d); }
 .seg-btn b { font-size: 1.25em; font-weight: 900; }
-.seg-btn small { font-weight: 700; font-size: 0.82em; word-break: keep-all; }
+.seg-btn small { font-weight: 700; font-size: 0.82em; word-break: keep-all; text-wrap: balance; }
 .seg-thin .seg-btn { padding: 0.45em 0.6em; }
 .field { display: grid; gap: 0.3em; width: 100%; font-weight: 800; }
 .field input { font: inherit; font-size: 1.15em; font-weight: 800; text-align: center; color: var(--ink); background: var(--soft); border: 0; border-radius: 0.8em; padding: 0.5em 0.8em; width: 100%; user-select: text; -webkit-user-select: text; }
@@ -115,14 +117,19 @@ h2 { margin: 0; font-size: 1.6em; font-weight: 900; }
 .help li { background: var(--soft); border-radius: 0.9em; padding: 0.6em 0.9em; font-weight: 700; font-size: 0.92em; line-height: 1.45; word-break: keep-all; }
 .help li > b:first-child { display: block; font-size: 1.15em; font-weight: 900; color: var(--sel); }
 .help b { font-weight: 900; }
-.help + .btn { position: sticky; bottom: 0.2em; } /* 글이 길어 밀어 봐도 닫기 버튼은 늘 보이게 */
+.card:has(> .help) { overflow: hidden; grid-template-rows: auto minmax(0, 1fr) auto; } /* 글이 길면 글만 밀어 보고, 닫기 버튼은 늘 보이게 */
+.card > .help { overflow: auto; border-radius: 0.9em; }
 .steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.4em; width: 100%; }
 .steps li { background: var(--soft); border-radius: 0.8em; padding: 0.55em 0.9em; font-weight: 700; line-height: 1.45; word-break: keep-all; }
 @container (max-aspect-ratio: 1/1) { .help { grid-template-columns: 1fr; } }
 
 /* 설정 */
-#scr-settings .card { gap: 0.6em; }
-.set-row { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; width: 100%; min-height: 2.7em; padding: 0.2em 0.9em; background: var(--soft); border-radius: 0.8em; font-weight: 800; }
+#scr-settings .card { gap: 0.5em; }
+@container (min-aspect-ratio: 1/1) { /* 가로 화면: 두 줄로 나눠 한눈에 */
+  #scr-settings .card { width: min(94%, 50em); grid-template-columns: 1fr 1fr; }
+  #scr-settings .card > :not(.set-row) { grid-column: 1 / -1; }
+}
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; width: 100%; min-height: 2.55em; padding: 0.15em 0.9em; background: var(--soft); border-radius: 0.8em; font-weight: 800; }
 .set-row label { flex: 1; text-align: left; padding: 0.4em 0; cursor: pointer; }
 .set-row b { font-weight: 900; }
 .set-row select { font: inherit; font-size: 0.95em; font-weight: 800; padding: 0.35em 0.6em; border: 0; border-radius: 0.7em; background: #fff; color: var(--ink); max-width: 60%; }
