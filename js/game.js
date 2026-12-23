@@ -12,7 +12,7 @@ import { INK, drawBird, drawRing, drawGoldStar, drawStorm, paintSky, paintGround
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rnd = (a, b) => a + Math.random() * (b - a);
-const FONT = 'system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+const FONT = 'Pretendard, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
 const font = (px, w = 900) => `${w} ${px}px ${FONT}`;
 const PERSP = 7;          // 원근 세기 (클수록 멀리 있는 게 작게)
 const JUDGE_D = 0.05;     // 고리 판정 구간 (내 앞 ± 이만큼, 약 0.15초)
@@ -92,12 +92,11 @@ export class Engine {
   resume() { this.paused = false; this._last = performance.now(); }
   stop() { this.state = 'idle'; this.paused = false; this.hold = false; this.objs = []; this.balloons = []; }
 
-  // 시작 화면 뒤: 컴퓨터 새가 혼자 날기 (소리 없음)
+  // 첫 화면·팝업 뒤: 하늘을 계속 날아가고, 제목 양옆에서 새 두 마리가 푸덕푸덕 (소리 없음)
   startDemo() {
-    this.state = 'demo'; this.paused = false; this.hold = false; this.balloons = [];
-    this.stageIdx = Math.floor(Math.random() * STAGES.length);
-    this.birds = [this._bird('cpu', 0, '푸덕이')];
-    this._beginStagePlan(); this.skyCache = null;
+    this.state = 'demo'; this.paused = false; this.hold = false;
+    this.birds = []; this.objs = []; this.balloons = [];
+    this.stageIdx = Math.floor(Math.random() * STAGES.length); this.skyCache = null;
   }
 
   enterLobby() {
@@ -141,7 +140,7 @@ export class Engine {
       kind, i, color: PLAYER_COLORS[i], name, x: (ln.x0 + ln.x1) / 2, y: this.H * 0.45, vx: 0, vy: 0,
       wing: 0, tilt: 0, tiltRaw: 0, look: 0, stun: 0, idle: 0,
       score: 0, rings: 0, perfects: 0, stars: 0, combo: 0, best: 0,
-      ctl: null, target: null, flapCd: 0, cpuT: 0, armUp: 0,
+      ctl: null, target: null, flapCd: 0, armUp: 0,
     };
   }
   _balloon(x, y, label, action, color) { return { x, y, r: 62, label, action, color, born: this.t, popped: 0 }; }
@@ -259,7 +258,7 @@ export class Engine {
     // 땅·풍경은 늘 앞으로 흐름 (나는 느낌)
     this._flow(dt);
 
-    if (this.state === 'demo') { this._demo(dt); return; }
+    if (this.state === 'demo') return;
     if (this.state === 'lobby') { this._lobby(dt); return; }
     if (this.state === 'over') { this._lobby(dt); return; }
     if (!this.active) return;
@@ -284,7 +283,7 @@ export class Engine {
       this.introT += dt;
       if (this.introT >= RULES.INTRO_SEC) this.state = 'play';
     } else if (this.state === 'play') {
-      this._play(dt, false);
+      this._play(dt);
     } else if (this.state === 'clear') {
       this.clearT += dt;
       if (this.clearT >= RULES.CLEAR_SEC) {
@@ -310,7 +309,7 @@ export class Engine {
   }
 
   // 고리가 다가오고, 내 앞을 지날 때 판정
-  _play(dt, demo) {
+  _play(dt) {
     this.stageT += dt;
     const p = this.plan;
     while (p.next < p.items.length && p.items[p.next].t <= this.stageT) {
@@ -331,20 +330,19 @@ export class Engine {
           this.birds.forEach((b, i) => {
             if (o.resolved) return;
             const R = 26 * this.u;
-            if (o.best[i] < o.r + R) this._touchObj(o, b, demo);
+            if (o.best[i] < o.r + R) this._touchObj(o, b);
           });
         }
       }
-      if (o.d < -JUDGE_D && !o.resolved) { o.resolved = true; if (o.type === 'ring') this._judgeRing(o, demo); }
+      if (o.d < -JUDGE_D && !o.resolved) { o.resolved = true; if (o.type === 'ring') this._judgeRing(o); }
     }
     this.objs = this.objs.filter((o) => o.d > -0.13);
     if (this.stageT >= p.end && p.next >= p.items.length && !this.objs.some((o) => !o.resolved)) {
-      if (demo) { this.stageIdx = (this.stageIdx + 1) % STAGES.length; this.skyCache = null; this._beginStagePlan(); }
-      else this._stageClear();
+      this._stageClear();
     }
   }
 
-  _judgeRing(o, demo) {
+  _judgeRing(o) {
     const R = 22 * this.u;
     let anyPass = false;
     this.birds.forEach((b, i) => {
@@ -354,37 +352,35 @@ export class Engine {
       const perfect = dd < o.r * RULES.PERFECT_RATIO;
       b.combo++; b.best = Math.max(b.best, b.combo);
       const pts = RULES.RING_POINTS + (perfect ? RULES.PERFECT_POINTS : 0);
-      if (!demo) {
-        b.score += pts; b.rings++; b.stat.r++;
-        if (perfect) { b.perfects++; b.stat.p++; }
-        this.sound.ring(b.combo - 1, perfect);
-        this._text(o.wx, o.wy - o.r - 10, perfect ? `한가운데! +${pts}` : `+${pts}`, perfect ? '#ff6b9a' : '#ff9f43', perfect ? 34 : 30);
-        if (b.combo >= 3 && b.combo % 1 === 0) this._text(b.x, b.y + 56 * this.u, `${b.combo}연속!`, b.color.dark, 26);
-        this.shake = Math.max(this.shake, perfect ? 5 : 3);
-      }
+      b.score += pts; b.rings++; b.stat.r++;
+      if (perfect) { b.perfects++; b.stat.p++; }
+      this.sound.ring(b.combo - 1, perfect);
+      this._text(o.wx, o.wy - o.r - 10, perfect ? `한가운데! +${pts}` : `+${pts}`, perfect ? '#ff6b9a' : '#ff9f43', perfect ? 34 : 30);
+      if (b.combo >= 3 && b.combo % 1 === 0) this._text(b.x, b.y + 56 * this.u, `${b.combo}연속!`, b.color.dark, 26);
+      this.shake = Math.max(this.shake, perfect ? 5 : 3);
       this._spark({ x: o.wx, y: o.wy }, perfect ? '#ffe066' : o.color, perfect ? 22 : 12);
     });
     o.done = anyPass;
     if (!anyPass) {
       const owner = this.birds[o.lane] || this.birds[0];
       if (owner) {
-        if (!demo && owner.combo >= 3) this._text(owner.x, owner.y + 56 * this.u, '아깝다!', '#7a6b8f', 24);
+        if (owner.combo >= 3) this._text(owner.x, owner.y + 56 * this.u, '아깝다!', '#7a6b8f', 24);
         owner.combo = 0;
-        if (!demo && o.best[owner.i] < o.r * 1.8) this.sound.near();
+        if (o.best[owner.i] < o.r * 1.8) this.sound.near();
       }
     }
   }
 
-  _touchObj(o, b, demo) {
+  _touchObj(o, b) {
     o.resolved = true; o.hit = b.i;
     if (o.type === 'star') {
       o.done = true;
-      if (!demo) { b.score += RULES.STAR_POINTS; b.stars++; b.stat.s++; this.sound.star(); this._text(o.wx, o.wy - 40, `★ +${RULES.STAR_POINTS}`, '#e0a800', 34); }
+      b.score += RULES.STAR_POINTS; b.stars++; b.stat.s++; this.sound.star(); this._text(o.wx, o.wy - 40, `★ +${RULES.STAR_POINTS}`, '#e0a800', 34);
       this._spark({ x: o.wx, y: o.wy }, '#ffd93d', 24);
     } else if (o.type === 'storm') {
       if (b.stun > 0) return;
       b.stun = RULES.STUN_SEC; b.combo = 0; b.vy = Math.max(b.vy, 60);
-      if (!demo) { this.sound.zap(); this.shake = Math.max(this.shake, 10); this._text(b.x, b.y - 60 * this.u, '찌릿!', '#5b6079', 34); }
+      this.sound.zap(); this.shake = Math.max(this.shake, 10); this._text(b.x, b.y - 60 * this.u, '찌릿!', '#5b6079', 34);
     }
   }
 
@@ -404,7 +400,7 @@ export class Engine {
         if (this.keys.has(kl)) tx = b.x - 200; else if (this.keys.has(kr)) tx = b.x + 200;
         const want = tx == null ? 0 : clamp((tx - b.x) * RULES.TOUCH_FOLLOW, -RULES.STEER, RULES.STEER) / RULES.STEER;
         this._steer(b, want, dt);
-      } else if (b.kind === 'cpu') this._cpu(b, dt);
+      }
       if (this.mode.help > 0 && this.state === 'play') this._assist(b, dt);
     }
   }
@@ -467,15 +463,7 @@ export class Engine {
     const up = RULES.FLAP_UP * strength;
     b.vy = Math.max(-RULES.RISE_MAX, Math.min(b.vy, 0) - up);
     b.wing = 1; b.idle = 0; b.flapCd = 0.12;
-    if (this.state !== 'demo') this.sound.flap(strength);
-  }
-
-  _cpu(b, dt) {
-    const o = this.objs.filter((q) => !q.resolved && q.type !== 'storm').sort((p, q) => p.d - q.d)[0];
-    const tx = o ? o.wx : this.W / 2, ty = o ? o.wy : this.H * 0.45;
-    b.cpuT -= dt;
-    this._steer(b, clamp((tx - b.x) / 160, -1, 1) * 0.9, dt);
-    if (b.cpuT <= 0 && b.y > ty + 15 && b.vy > -80) { this.flap(b, rnd(0.7, 1.1)); b.cpuT = rnd(0.25, 0.45); }
+    this.sound.flap(strength);
   }
 
   // 아기 모드: 다음 고리 쪽으로 살살 끌어 줌
@@ -506,12 +494,6 @@ export class Engine {
     if (b.x > ln.x1) { b.x = ln.x1; b.vx = Math.min(0, b.vx); }
     if (b.y > this.yBot) { b.y = this.yBot; b.vy = Math.min(b.vy, 0); }
     if (b.y < this.yTop) { b.y = this.yTop; b.vy = Math.max(b.vy, 0); }
-  }
-
-  _demo(dt) {
-    this._controls(dt);
-    for (const b of this.birds) this._physics(b, dt);
-    this._play(dt, true);
   }
 
   // 대기실: 보이는 사람마다 새 한 마리. 팔을 펄럭이면 연습으로 날아 봄
@@ -644,6 +626,7 @@ export class Engine {
     }
     // 지나간 것들 (내 앞으로 커지며 사라짐)
     for (const o of this.objs.filter((q) => q.d < 0).sort((a, b) => b.d - a.d)) this._drawObj(o, P, false);
+    if (this.state === 'demo') this._drawTitleBirds();
     this._drawHud();
     this._drawBalloons();
     this._drawFx();
@@ -673,6 +656,20 @@ export class Engine {
       c.beginPath(); c.ellipse(x, y, o.r * k * 0.9, o.r * k * 0.18, 0, 0, Math.PI * 2); c.fill();
     }
     c.restore();
+  }
+
+  // 첫 화면의 새 두 마리: 제목을 가리지 않게 가로 화면은 양옆, 세로 화면은 위쪽
+  _drawTitleBirds() {
+    const W = this.W, H = this.H, u = this.u, t = this.t, wide = W > H;
+    const spots = wide ? [[0.15, 0.42, 250], [0.85, 0.5, 225]] : [[0.3, 0.17, 220], [0.74, 0.26, 180]];
+    spots.forEach(([fx, fy, h], i) => {
+      const beat = t * 7.5 + i * 1.7, x = W * fx + Math.sin(t * 0.9 + i * 2) * 22 * u, y = H * fy + Math.sin(t * 1.4 + i) * 26 * u;
+      const c = this.c, flap = Math.sin(beat);
+      c.save(); c.translate(x, y - flap * 7 * u); c.rotate(Math.sin(t * 0.9 + i * 2) * 0.12);
+      c.scale(1 + flap * 0.05, 1 - flap * 0.05);
+      if (!drawHappyBird(c, 0, 0, h * u, i)) drawBird(c, 0, 0, h * 0.2 * u, { color: PLAYER_COLORS[i], colorIdx: i, wing: (flap + 1) / 2, look: i ? -1 : 1, t });
+      c.restore();
+    });
   }
 
   _drawObj(o, P, isNext) {
@@ -725,9 +722,8 @@ export class Engine {
     const c = this.c;
     c.save(); c.font = font(size); c.textAlign = 'center'; c.textBaseline = 'middle';
     const w = c.measureText(text).width + size * 1.1, h = size * 1.7;
-    c.fillStyle = INK; c.beginPath(); c.roundRect(x - w / 2, y - h / 2 + 4, w, h, h / 2); c.fill();
-    c.fillStyle = bg; c.strokeStyle = INK; c.lineWidth = 3;
-    c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(18,38,79,0.28)'; c.beginPath(); c.roundRect(x - w / 2, y - h / 2 + 4, w, h, h / 2); c.fill();
+    c.fillStyle = bg; c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); c.fill();
     c.fillStyle = fg; c.fillText(text, x, y + 1);
     c.restore();
   }
@@ -736,7 +732,7 @@ export class Engine {
     if (!['countdown', 'intro', 'play', 'clear'].includes(this.state)) return;
     const c = this.c, W = this.W;
     const total = this.birds.reduce((a, b) => a + b.score, 0);
-    this._pill(W / 2, 40, `${total}점`, '#fffaf2', INK, 30);
+    this._pill(W / 2, 40, `${total}점`, '#fff', INK, 30);
     const st = this.stage;
     c.save(); c.font = font(20); c.textAlign = 'left'; c.textBaseline = 'middle';
     const label = `${this.stageIdx + 1}/${STAGES.length} ${st.name}`;
@@ -798,24 +794,24 @@ export class Engine {
     if (this.state === 'lobby') this._lobbyText();
     // 오래 안 펄럭이고 바닥에 붙어 있으면 알려 줌
     if (this.state === 'play') {
-      for (const b of this.birds) if (b.idle > 3 && b.y >= this.yBot - 2 && b.kind !== 'cpu') this._pill(b.x, b.y - 90 * this.u, this.camera ? '팔을 푸덕푸덕!' : '톡톡 쳐서 날아요!', '#fffaf2', INK, 22);
+      for (const b of this.birds) if (b.idle > 3 && b.y >= this.yBot - 2) this._pill(b.x, b.y - 90 * this.u, this.camera ? '팔을 푸덕푸덕!' : '톡톡 쳐서 날아요!', '#fff', INK, 22);
     }
     if (this.hold) {
       c.save(); c.fillStyle = 'rgba(20,12,50,0.55)'; c.fillRect(0, 0, W, H);
-      this._pill(W / 2, H / 2, '🙋 화면 안에 서 주세요', '#fffaf2', INK, 40); c.restore();
+      this._pill(W / 2, H / 2, '화면 안에 서 주세요', '#fff', INK, 40); c.restore();
     }
     if (this.camera && this.input?.close?.on && ['lobby', 'play', 'intro', 'countdown'].includes(this.state)) {
       const cl = this.input.close, v = this.view;
-      this._pill(clamp(v.ox + cl.x / this.W * v.w, 200, W - 200), clamp(v.oy + cl.y / this.H * v.h, 260, H - 120), '🙅 한 걸음 뒤로!', '#ffd93d', INK, 30);
+      this._pill(clamp(v.ox + cl.x / this.W * v.w, 200, W - 200), clamp(v.oy + cl.y / this.H * v.h, 260, H - 120), '한 걸음 뒤로!', '#ffd93d', INK, 30);
     }
     if (this.paused) { c.save(); c.fillStyle = 'rgba(20,12,50,0.3)'; c.fillRect(0, 0, W, H); c.restore(); }
   }
 
   _card(x, y, w, h) {
     const c = this.c;
-    c.save(); c.strokeStyle = INK; c.lineWidth = 5;
-    c.beginPath(); c.roundRect(x, y + 6, w, h, 28); c.fillStyle = INK; c.fill();
-    c.beginPath(); c.roundRect(x, y, w, h, 28); c.fillStyle = '#fffaf2'; c.fill(); c.stroke(); c.restore();
+    c.save();
+    c.beginPath(); c.roundRect(x, y + 7, w, h, 28); c.fillStyle = '#bcd0ea'; c.fill();
+    c.beginPath(); c.roundRect(x, y, w, h, 28); c.fillStyle = '#fff'; c.fill(); c.restore();
   }
 
   _introCard() {
@@ -842,11 +838,11 @@ export class Engine {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     const last = this.stageIdx + 1 >= STAGES.length;
     c.font = font(Math.min(48, w / 12)); c.fillStyle = '#ff7a45';
-    c.fillText(last ? '🎉 끝까지 날았어요!' : `🎉 ${this.stage.name} 통과!`, W / 2, y + 60);
+    c.fillText(last ? '끝까지 날았어요!' : `${this.stage.name} 통과!`, W / 2, y + 60);
     c.font = font(Math.min(26, w / 22), 800); c.fillStyle = INK;
     c.fillText(`고리 ${s.r}개${s.p ? ` · 한가운데 ${s.p}번` : ''} · 별 ${s.s}개`, W / 2, y + 118);
     c.font = font(20, 800); c.fillStyle = '#7a6b8f';
-    c.fillText(last ? '' : '팔을 잠깐 쉬어요 😊', W / 2, y + 158);
+    c.fillText(last ? '' : '팔을 잠깐 쉬어요', W / 2, y + 158);
     if (w > 560) this.birds.forEach((b, i) => drawHappyBird(c, i ? x + w - 70 : x + 70, y + h / 2, 110, b.i));
     c.restore();
   }
@@ -855,9 +851,9 @@ export class Engine {
     const W = this.W, H = this.H;
     if (this.camera) {
       const n = this.lobbyBodies.length;
-      this._pill(W / 2, H - 46, n ? `${n}명 보여요 · 팔을 푸덕! 연습하고 풍선을 손으로 톡!` : '2~3걸음 뒤에 서 주세요 (1~2명)', '#fffaf2', INK, 26);
+      this._pill(W / 2, H - 46, n ? `${n}명 보여요 · 팔을 푸덕! 연습하고 풍선을 손으로 톡!` : '2~3걸음 뒤에 서 주세요 (1~2명)', '#fff', INK, 26);
     } else {
-      this._pill(W / 2, H * 0.62, this.touchPlay === 'duo' ? '왼쪽 반은 1P, 오른쪽 반은 2P · 톡 치면 푸덕!' : '톡 치면 푸덕! 손가락 쪽으로 날아가요', '#fffaf2', INK, 24);
+      this._pill(W / 2, H * 0.62, this.touchPlay === 'duo' ? '왼쪽 반은 1P, 오른쪽 반은 2P · 톡 치면 푸덕!' : '톡 치면 푸덕! 손가락 쪽으로 날아가요', '#fff', INK, 24);
     }
   }
 
