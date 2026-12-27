@@ -22,7 +22,7 @@ export function startLearn(G, opts) {
     ...opts, key: KEY, input: touch ? 'touch' : 'camera', here: () => touch || birds.some((b) => G.tracker.visible(b.i, 1200)),
     steps: [
       { id: touch ? 'flap-touch' : 'flap', say: touch ? '화면을 톡톡 눌러서 날아요!' : '두 팔을 위아래로 푸덕푸덕!', side: 'R', loop: 0.95, enter() { for (const b of birds) b.flaps = 0; },
-        kid: touch ? null : (q) => { const y = wing(q); return { shirt: own, L: [-92, y], R: [92, y], face: 'open' }; }, finger: touch ? () => spot({ x: birds[0].x, y: Math.min(birds[0].y + 90 * G.u, G.H * 0.9) }) : null, done: () => birds.every((b) => b.flaps >= FLAPS) },
+        kid: touch ? null : (q) => { const y = wing(q); return { shirt: own, L: [-92, y], R: [92, y], face: 'open' }; }, finger: touch ? () => spot({ x: birds[0].x + 75 * G.u, y: Math.min(birds[0].y + 40 * G.u, G.H * 0.78) }) : null, done: () => birds.every((b) => b.flaps >= FLAPS) },
       { id: touch ? 'tilt-touch' : 'tilt', say: touch ? '옆을 꾹 누르면 그쪽으로 가요!' : '팔을 기울이면 옆으로 가요!', side: 'L', loop: 2.2, enter: stars,
         tick() { for (const s of G.stars) if (!s.got && Math.abs(s.b.x - s.x) < 70 * G.u) { s.got = true; G.sound.star(); G._spark({ x: s.x, y: s.b.y }, '#ffd93d', 24); } }, leave() { G.stars = []; },
         kid: touch ? null : (q) => { const k = at(q, 0.2, 0, 0.7, 1, 1.7, 1, 2.1, 0); return { shirt: own, L: [-90, 8 - k * 62], R: [90, 8 + k * 56], lean: k * 0.16, look: k * 0.8, x: 145 + k * 14 }; },
