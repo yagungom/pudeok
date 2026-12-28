@@ -107,8 +107,10 @@ export class Engine {
   }
 
   // 경기 시작 (언제나 1구간부터, 끝까지 날면 기록 1개)
-  start() {
-    if (this.camera) {
+  //  처음이면 경기 대신 따라 하기부터 (js/learn.js). 다 하면 start(true) 로 진짜 경기 시작
+  start(learned = false) {
+    if (learned) this.birds = this.birds.map((q) => Object.assign(this._bird(q.kind, q.i, q.name, this.birds.length), { x: q.x, y: q.y }));
+    else if (this.camera) {
       const bodies = this.lobbyBodies.length ? this.lobbyBodies : this.tracker.preview(this.input.persons || [], this.fullView, MAX_PLAYERS);
       if (!bodies.length) { this.emit('need-people'); return false; }
       this.tracker.lock(bodies.slice(0, MAX_PLAYERS));
@@ -122,7 +124,8 @@ export class Engine {
     } else this._buildTouchBirds();
     for (const b of this.birds) this._clampBird(b);
     this.stageIdx = 0; this.stats = [];
-    this.balloons = []; this.objs = []; this.fx = [];
+    this.balloons = []; this.objs = []; this.fx = []; this.stars = [];
+    if (!learned && this.wantLearn?.()) { this.paused = false; this.hold = false; this.emit('learn'); return true; }
     this.state = 'countdown'; this.cd = RULES.COUNTDOWN_SEC; this._lastCd = -1;
     this.paused = false; this.hold = false; this.absentMs = 0; this.backMs = 0;
     this.emit('countdown');
@@ -261,6 +264,7 @@ export class Engine {
     if (this.state === 'demo') return;
     if (this.state === 'lobby') { this._lobby(dt); return; }
     if (this.state === 'over') { this._lobby(dt); return; }
+    if (this.state === 'learn') { this._controls(dt); for (const b of this.birds) this._physics(b, dt); this.learnStep(dt); return; }
     if (!this.active) return;
 
     // 카메라: 아무도 안 보이면 잠깐 멈춤
@@ -401,7 +405,7 @@ export class Engine {
         const want = tx == null ? 0 : clamp((tx - b.x) * RULES.TOUCH_FOLLOW, -RULES.STEER, RULES.STEER) / RULES.STEER;
         this._steer(b, want, dt);
       }
-      if (this.mode.help > 0 && this.state === 'play') this._assist(b, dt);
+      if (this.state === 'learn' || (this.mode.help > 0 && this.state === 'play')) this._assist(b, dt);
     }
   }
 
@@ -460,7 +464,7 @@ export class Engine {
 
   flap(b, strength = 1) {
     if (b.stun > 0 || b.flapCd > 0) return;
-    const up = RULES.FLAP_UP * strength;
+    const up = RULES.FLAP_UP * strength; b.flaps = (b.flaps || 0) + 1;
     b.vy = Math.max(-RULES.RISE_MAX, Math.min(b.vy, 0) - up);
     b.wing = 1; b.idle = 0; b.flapCd = 0.12;
     this.sound.flap(strength);
@@ -470,7 +474,7 @@ export class Engine {
   _assist(b, dt) {
     const o = this.objs.filter((q) => !q.resolved && q.type === 'ring' && (q.lane === b.i || this.birds.length === 1) && q.d < 0.75).sort((p, q) => p.d - q.d)[0];
     if (!o) return;
-    const k = this.mode.help * dt * 1.6;
+    const k = (this.mode.help || 0.3) * dt * 1.6;
     b.x += (o.wx - b.x) * k; b.y += (o.wy - b.y) * k * 0.8;
   }
 
@@ -567,7 +571,7 @@ export class Engine {
     const cv = this.cv;
     const loc = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * cv.width, y: (e.clientY - r.top) / r.height * cv.height }; };
     const birdAt = (x) => (this.birds.length > 1 && x > this.W / 2 ? this.birds[1] : this.birds[0]);
-    const can = () => this.touchPlay && !this.paused && ['lobby', 'countdown', 'intro', 'play', 'clear'].includes(this.state);
+    const can = () => this.touchPlay && !this.paused && ['lobby', 'learn', 'countdown', 'intro', 'play', 'clear'].includes(this.state);
     cv.addEventListener('pointerdown', (e) => {
       if (!can()) return;
       const q = loc(e), b = birdAt(q.x);
@@ -618,6 +622,7 @@ export class Engine {
     }
     for (const o of far) this._drawObj(o, P, next.has(o));
     if (this.mode.help > 0 && this.state === 'play') this._drawGuides(next, P);
+    for (const s of this.stars || []) if (!s.got) drawGoldStar(c, s.x, s.b.y, 34 * this.u, this.t); // 따라 하기: 옆에서 기다리는 별
     // 새
     const R = 30 * this.u;
     for (const b of this.birds) {
