@@ -38,6 +38,13 @@ export class GameSound extends Sound {
       this.tone(220, 0.3, { type: 'square', vol: 0.08, slide: 110 });
     });
   }
+  // 손맛: 낮은 '퍽' 위에 짧은 '착' (p = 세기 0~1). 다른 소리와 겹쳐서 맞는 느낌을 더함
+  pow(p = 0.5) {
+    this.sfx(() => {
+      this.tone(150 + p * 50, 0.1 + p * 0.06, { type: 'sine', vol: 0.2 + p * 0.25, slide: 55 });
+      this._noise(0.05, { type: 'highpass', freq: 3000, vol: 0.1 + p * 0.14 });
+    });
+  }
   pop() { this.sfx(() => { this._noise(0.12, { type: 'highpass', freq: 1500, vol: 0.35 }); this.tone(880, 0.08, { type: 'square', vol: 0.06 }); }); }
   stageClear() { this.sfx(() => [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.18, { type: 'triangle', vol: 0.2, when: i * 0.09 }))); }
   allClear() { this.fanfare(); }

@@ -7,6 +7,7 @@ import { SCREEN, PERSON_VIEW, MAX_PLAYERS, PLAYER_COLORS, RULES, MODES } from '.
 import { STAGES } from './stages.js';
 import { Tracker } from './players.js';
 import { ART, loadArt, drawHappyBird } from './art.js';
+import { Juice } from './juice.js';
 const ART_V = () => ART.version;
 import { INK, drawBird, drawRing, drawGoldStar, drawStorm, paintSky, paintGround, drawScenery, drawArmWings } from './draw.js';
 
@@ -34,6 +35,7 @@ export class Engine {
     this.viewK = PERSON_VIEW.lobby;
     this.debug = false; this.t = 0; this.shake = 0; this.groundPhase = 0; this.sceneryT = 0;
     this.skyCache = null;
+    this.juice = new Juice({ ink: INK, font }); // 잡기·성공 순간 손맛 (js/juice.js)
     loadArt(() => { this.skyCache = null; });
     this._bindTouch();
     this._last = performance.now();
@@ -359,10 +361,12 @@ export class Engine {
       b.score += pts; b.rings++; b.stat.r++;
       if (perfect) { b.perfects++; b.stat.p++; }
       this.sound.ring(b.combo - 1, perfect);
-      this._text(o.wx, o.wy - o.r - 10, perfect ? `한가운데! +${pts}` : `+${pts}`, perfect ? '#ff6b9a' : '#ff9f43', perfect ? 34 : 30);
+      this.sound.pow(perfect ? 0.5 : 0.25);
+      this._text(o.wx, o.wy + o.r + 34 * this.u, `+${pts}`, perfect ? '#ff6b9a' : '#ff9f43', 32);
       if (b.combo >= 3 && b.combo % 1 === 0) this._text(b.x, b.y + 56 * this.u, `${b.combo}연속!`, b.color.dark, 26);
-      this.shake = Math.max(this.shake, perfect ? 5 : 3);
-      this._spark({ x: o.wx, y: o.wy }, perfect ? '#ffe066' : o.color, perfect ? 22 : 12);
+      // 고리가 '팡' 하고 터지며 지나감. 새를 가리지 않게 가운데는 비워 둠
+      this.juice.hit(o.wx, o.wy, { c: perfect ? '#ffd23f' : o.color, p: perfect ? 0.8 : 0.45, r: o.r, pow: false, word: perfect ? '한가운데!' : '', dy: -o.r - 24 * this.u });
+      if (this.state === 'play') this.juice.fly(b.x, b.y, this.W / 2, 40, { n: perfect ? 5 : 2 });
     });
     o.done = anyPass;
     if (!anyPass) {
@@ -379,12 +383,15 @@ export class Engine {
     o.resolved = true; o.hit = b.i;
     if (o.type === 'star') {
       o.done = true;
-      b.score += RULES.STAR_POINTS; b.stars++; b.stat.s++; this.sound.star(); this._text(o.wx, o.wy - 40, `★ +${RULES.STAR_POINTS}`, '#e0a800', 34);
-      this._spark({ x: o.wx, y: o.wy }, '#ffd93d', 24);
+      b.score += RULES.STAR_POINTS; b.stars++; b.stat.s++; this.sound.star(); this.sound.pow(0.4);
+      this.juice.hit(o.wx, o.wy, { c: '#ffd23f', p: 0.6, word: `+${RULES.STAR_POINTS}` });
+      if (this.state === 'play') this.juice.fly(o.wx, o.wy, this.W / 2, 40, { n: 5 });
     } else if (o.type === 'storm') {
       if (b.stun > 0) return;
       b.stun = RULES.STUN_SEC; b.combo = 0; b.vy = Math.max(b.vy, 60);
-      this.sound.zap(); this.shake = Math.max(this.shake, 10); this._text(b.x, b.y - 60 * this.u, '찌릿!', '#5b6079', 34);
+      this.sound.zap(); this.sound.pow(0.8); this.shake = Math.max(this.shake, 6);
+      this.juice.hit(b.x, b.y, { c: '#ffe14d', p: 0.75, word: '찌릿!', wc: '#6d7596' });
+      if (this.touchPlay) this.juice.buzz([30, 30, 30]);
     }
   }
 
@@ -532,6 +539,7 @@ export class Engine {
     for (let i = 0; i < 90; i++) this.fx.push({ kind: 'conf', x: rnd(0, this.W), y: rnd(-200, -10), vx: rnd(-60, 60), vy: rnd(120, 300), rot: rnd(0, 6), vr: rnd(-6, 6), color: cols[i % cols.length], age: 0, life: 3.2 });
   }
   _updateFx(dt) {
+    this.juice.update(dt);
     for (const f of this.fx) {
       f.age += dt;
       if (f.kind === 'spark') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 700 * dt; }
@@ -561,7 +569,7 @@ export class Engine {
   }
   popBalloon(b) {
     if (b.popped) return;
-    b.popped = 0.001; this.sound.pop(); this._spark(b, b.color, 18);
+    b.popped = 0.001; this.sound.pop(); this.sound.pow(0.5); this.juice.hit(b.x, b.y, { c: b.color, p: 0.7 });
     if (b.action === 'start') { if (!this.start()) b.popped = 0; }
     else this.emit('balloon', b.action);
   }
@@ -603,6 +611,7 @@ export class Engine {
   draw() {
     const c = this.c, W = this.W, H = this.H, P = this.proj;
     c.save();
+    this.juice.fit(this.W, this.H); this.juice.push(c);
     if (this.shake > 0) c.translate(rnd(-this.shake, this.shake), rnd(-this.shake, this.shake) * 0.6);
     this._drawWorld(P);
     // 카메라 속 사람 + 팔에 날개
@@ -634,7 +643,7 @@ export class Engine {
     if (this.state === 'demo') this._drawTitleBirds();
     this._drawHud();
     this._drawBalloons();
-    this._drawFx();
+    this._drawFx(); this.juice.draw(c);
     this._drawOverlay();
     c.restore();
     if (this.debug) this._drawDebug();
